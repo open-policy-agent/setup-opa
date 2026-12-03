@@ -36,9 +36,21 @@ function mapOS(platform) {
   return platform === 'win32' ? 'windows' : platform;
 }
 
+// from this version on, the regular binaries are static too, and the
+// _static variants are deprecated
+const NO_STATIC_VARIANT_FROM = '>=1.19.0';
+
 // append static to the filename if requesting the static binary
 // opa_linux_arm64_static
-function maybeStatic(arch, filename) {
+function maybeStatic(version, platform, arch, filename) {
+  // edge builds only publish a _static binary for darwin arm64
+  if (version === 'edge' && platform === 'darwin' && arch === 'arm64') {
+    return `${filename}_static`;
+  }
+  const clean = semver.clean(version);
+  if (!clean || semver.satisfies(clean, NO_STATIC_VARIANT_FROM)) {
+    return filename;
+  }
   const staticBinary = getInput('static') === 'true' || arch === 'arm64'; // For arm64, we only have static binaries
   return staticBinary ? `${filename}_static` : filename;
 }
@@ -59,7 +71,7 @@ function getDownloadObject(version, mirror) {
 
   // opa_darwin_amd64
   const filename = `opa_${mapOS(platform)}_${arch}`;
-  const binaryName = platform === 'win32' ? `${filename}.exe` : maybeStatic(arch, filename);
+  const binaryName = platform === 'win32' ? `${filename}.exe` : maybeStatic(version, platform, arch, filename);
 
   const url = github
     ? `${mirror}/open-policy-agent/opa/releases/download/${vsn}/${binaryName}`
